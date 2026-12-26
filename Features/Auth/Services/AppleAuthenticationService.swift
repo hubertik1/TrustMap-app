@@ -187,15 +187,27 @@ final class AuthRepository {
             let username: String
             let password: String
         }
-        do {
+        let payload = DemoAuthPayload(
+            username: username.trimmingCharacters(in: .whitespacesAndNewlines),
+            password: password.trimmingCharacters(in: .whitespacesAndNewlines)
+        )
+        func attempt() async throws -> AuthSession {
             let response = try await apiClient.send(APIRequest<SessionResponse>(
                 method: .post,
                 path: "auth/demo",
-                body: .json(AnyEncodable(DemoAuthPayload(username: username, password: password))),
+                body: .json(AnyEncodable(payload)),
                 requiresAuthorization: false,
                 timeoutInterval: AppConfiguration.sessionRestorationTimeout
             ))
             return AuthSession(response: response)
+        }
+        do {
+            do {
+                return try await attempt()
+            } catch let error as AppError where error.isConnectivityFailure {
+                try await Task.sleep(for: .seconds(2))
+                return try await attempt()
+            }
         } catch AppError.invalidSession {
             throw AppError.authFailed(L10n.demoInvalidCredentials)
         }

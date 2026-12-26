@@ -13,7 +13,7 @@ struct DemoAccessView: View {
 
     private var canSignIn: Bool {
         !username.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty
-            && !password.isEmpty && !viewModel.isSigningIn
+            && !password.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty && !viewModel.isSigningIn
     }
 
     var body: some View {
@@ -51,7 +51,7 @@ struct DemoAccessView: View {
                 Section {
                     Button(action: signIn) {
                         HStack {
-                            Text(L10n.demoSignIn)
+                            Text(viewModel.isSigningIn ? L10n.signingInWaitingForTheServer : L10n.demoSignIn)
                             Spacer()
                             if viewModel.isSigningIn {
                                 ProgressView()

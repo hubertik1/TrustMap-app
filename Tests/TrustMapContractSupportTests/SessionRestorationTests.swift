@@ -9,7 +9,7 @@ final class SessionRestorationTests: XCTestCase {
         let fixture = makeFixture(responses: [.json(200, sessionJSON), .json(200, sessionJSON)])
         fixture.tokens.tokens = nil
         await fixture.store.bootstrap()
-        try await fixture.store.signInToDemo(username: "appreview", password: "test-demo-password")
+        try await fixture.store.signInToDemo(username: " appreview ", password: "test-demo-password\n")
 
         XCTAssertEqual(fixture.store.currentUser?.displayName, "Anna")
         XCTAssertEqual(fixture.tokens.tokens?.accessToken, "fresh-access")
@@ -43,6 +43,15 @@ final class SessionRestorationTests: XCTestCase {
         XCTAssertEqual(fixture.scenario.requests.map(\.url?.path), ["/auth/demo", "/auth/refresh"])
     }
 
+    func testDemoSignInRecoversAfterTemporaryServerFailure() async throws {
+        let fixture = makeFixture(responses: [.json(503, "{}"), .json(200, sessionJSON)])
+        fixture.tokens.tokens = nil
+        await fixture.store.bootstrap()
+        try await fixture.store.signInToDemo(username: "appreview", password: "test-demo-password")
+        XCTAssertEqual(fixture.scenario.requests.map(\.url?.path), ["/auth/demo", "/auth/demo"])
+        XCTAssertEqual(fixture.store.currentUser?.displayName, "Anna")
+    }
+
     func testRejectedDemoSignInDoesNotCreateSession() async {
         let fixture = makeFixture(responses: [.json(401, "{}")])
         fixture.tokens.tokens = nil
@@ -53,6 +62,7 @@ final class SessionRestorationTests: XCTestCase {
             XCTFail("Invalid credentials must be rejected")
         } catch {
             XCTAssertEqual(AppError.wrap(error).errorDescription, L10n.demoInvalidCredentials)
+            XCTAssertEqual(fixture.scenario.requests.count, 1)
             XCTAssertNil(fixture.store.currentUser)
             XCTAssertNil(fixture.tokens.tokens)
             XCTAssertNil(fixture.auth.lastAppleUserID())
